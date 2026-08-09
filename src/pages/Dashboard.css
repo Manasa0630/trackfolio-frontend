@@ -1,0 +1,122 @@
+:root {
+  --bg: #161512;
+  --cream: #f4f0dd;
+  --green: #a8c86a;
+  --muted: #b9b6ac;
+}
+
+.dashboard {
+  min-height: 100vh;
+  background: var(--bg);
+  color: var(--cream);
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 48px 24px 80px;
+}
+
+.dashboard-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 32px;
+}
+
+.dashboard-header h2 {
+  font-family: 'Arial Black', 'Inter', sans-serif;
+  font-weight: 900;
+  font-size: 32px;
+  margin: 0;
+}
+
+.dash-section {
+  background: rgba(244, 240, 221, 0.04);
+  border: 1px solid rgba(244, 240, 221, 0.1);
+  border-radius: 12px;
+  padding: 24px;
+  margin-bottom: 20px;
+}
+
+.dash-section h3 {
+  margin: 0 0 16px;
+  font-size: 18px;
+}
+
+.dash-form-inline {
+  display: flex;
+  gap: 10px;
+  margin-bottom: 16px;
+}
+
+.dash-input {
+  flex: 1;
+  padding: 10px 12px;
+  background: rgba(244, 240, 221, 0.06);
+  border: 1px solid rgba(244, 240, 221, 0.15);
+  border-radius: 8px;
+  color: var(--cream);
+  font-size: 14px;
+  font-family: inherit;
+}
+.dash-input::placeholder { color: var(--muted); }
+.dash-input:focus { outline: none; border-color: var(--green); }
+
+.dash-btn {
+  padding: 10px 20px;
+  background: var(--green);
+  color: #16210a;
+  border: none;
+  border-radius: 999px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  font-family: inherit;
+  white-space: nowrap;
+  transition: filter 0.15s ease;
+}
+.dash-btn:hover { filter: brightness(1.08); }
+
+.dash-btn-ghost {
+  background: rgba(244, 240, 221, 0.06);
+  color: var(--cream);
+  border: 1px solid rgba(244, 240, 221, 0.15);
+}
+.dash-btn-ghost:hover { background: rgba(244, 240, 221, 0.1); filter: none; }
+
+.skill-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.skill-chip {
+  padding: 6px 14px;
+  background: rgba(168, 200, 106, 0.15);
+  border: 1px solid rgba(168, 200, 106, 0.4);
+  border-radius: 999px;
+  font-size: 13px;
+  color: var(--green);
+}
+
+.dash-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.dash-list li {
+  padding: 12px 0;
+  border-bottom: 1px solid rgba(244, 240, 221, 0.08);
+}
+.dash-list li:last-child { border-bottom: none; }
+.dash-list a {
+  color: var(--cream);
+  text-decoration: none;
+  font-size: 15px;
+}
+.dash-list a:hover { color: var(--green); }
+
+.dash-empty {
+  color: var(--muted);
+  font-size: 14px;
+  margin: 0;
+}
