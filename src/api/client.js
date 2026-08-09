@@ -1,4 +1,4 @@
-const BASE_URL = 'http://localhost:5000';
+const BASE_URL = 'https://trackfolio-backend-k2qq.onrender.com';
 
 // Generic request helper - attaches Authorization header if a token exists
 async function request(path, options = {}) {
