@@ -4,135 +4,120 @@ import { api } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import './Dashboard.css';
 
+function daysUntil(dateStr) {
+  if (!dateStr) return null;
+  const diff = new Date(dateStr) - new Date();
+  return Math.ceil(diff / (1000 * 60 * 60 * 24));
+}
+
 function Dashboard() {
   const [drives, setDrives] = useState([]);
-  const [companyName, setCompanyName] = useState('');
+  const [driveReadiness, setDriveReadiness] = useState({}); // { driveId: percent }
+  const [todaysTasks, setTodaysTasks] = useState([]); // [{ driveId, driveName, task, taskId, dayId }]
+  const [loading, setLoading] = useState(true);
 
-  const [skills, setSkills] = useState([]);
-  const [skillName, setSkillName] = useState('');
-
-  const [missingSummary, setMissingSummary] = useState([]);
-  const [summaryLoading, setSummaryLoading] = useState(true);
-
-  const { logout } = useAuth();
+  const { user, logout } = useAuth();
 
   useEffect(() => {
-    api.getDrives().then((d) => {
-      setDrives(d);
-      loadSkillGapSummary(d);
-    }).catch(console.error);
-    api.getSkills().then(setSkills).catch(console.error);
+    loadDashboard();
   }, []);
 
-  // Pulls each drive's JD (if analyzed) and tallies how often each missing skill appears
-  async function loadSkillGapSummary(driveList) {
-    setSummaryLoading(true);
+  async function loadDashboard() {
+    setLoading(true);
     try {
-      const jdResults = await Promise.all(
-        driveList.map((d) => api.getJD(d.id).catch(() => []))
+      const driveList = await api.getDrives();
+      setDrives(driveList);
+
+      const readinessMap = {};
+      const focusTasks = [];
+
+      await Promise.all(
+        driveList.map(async (drive) => {
+          try {
+            const roadmap = await api.getRoadmap(drive.id);
+            const allTasks = roadmap.flatMap((d) => d.tasks);
+            const done = allTasks.filter((t) => t.is_done).length;
+            readinessMap[drive.id] = allTasks.length > 0 ? Math.round((done / allTasks.length) * 100) : 0;
+
+            allTasks
+              .filter((t) => !t.is_done)
+              .slice(0, 3)
+              .forEach((t) => {
+                focusTasks.push({ driveId: drive.id, driveName: drive.company_name, taskId: t.id, task: t.task });
+              });
+          } catch {
+            readinessMap[drive.id] = 0;
+          }
+        })
       );
 
-      const counts = {};
-      jdResults.forEach((rows) => {
-        const parsed = rows[0]?.parsed_skills;
-        if (parsed?.missingSkills) {
-          parsed.missingSkills.forEach((skill) => {
-            counts[skill] = (counts[skill] || 0) + 1;
-          });
-        }
-      });
-
-      const sorted = Object.entries(counts)
-        .sort((a, b) => b[1] - a[1])
-        .slice(0, 8)
-        .map(([skill, count]) => ({ skill, count }));
-
-      setMissingSummary(sorted);
+      setDriveReadiness(readinessMap);
+      setTodaysTasks(focusTasks.slice(0, 5));
     } finally {
-      setSummaryLoading(false);
+      setLoading(false);
     }
   }
 
-  async function handleAddDrive(e) {
-    e.preventDefault();
-    if (!companyName.trim()) return;
-    const newDrive = await api.createDrive({ company_name: companyName });
-    setDrives((prev) => [newDrive, ...prev]);
-    setCompanyName('');
-  }
+  const overallReadiness = drives.length > 0
+    ? Math.round(
+        Object.values(driveReadiness).reduce((a, b) => a + b, 0) / Object.values(driveReadiness).length || 0
+      )
+    : 0;
 
-  async function handleAddSkill(e) {
-    e.preventDefault();
-    if (!skillName.trim()) return;
-    const newSkill = await api.addSkill({ skill_name: skillName });
-    setSkills((prev) => [...prev, newSkill]);
-    setSkillName('');
-  }
+  const upcomingDrive = drives
+    .filter((d) => d.deadline)
+    .sort((a, b) => new Date(a.deadline) - new Date(b.deadline))[0];
 
   return (
     <div className="dashboard">
       <div className="dashboard-header">
-        <h2>Your Drives</h2>
+        <h2>Good {new Date().getHours() < 12 ? 'morning' : new Date().getHours() < 18 ? 'afternoon' : 'evening'}, {user?.name?.split(' ')[0] || ''} 👋</h2>
         <button className="dash-btn dash-btn-ghost" onClick={logout}>Log Out</button>
       </div>
 
-      <section className="dash-section">
-        <h3>Skill Gap Summary</h3>
-        <p className="dash-hint">
-          The skills that show up most often as "missing" across all your analyzed drives — a good place to prioritize prep.
+      {upcomingDrive && (
+        <p className="next-interview">
+          Your next deadline: <strong>{upcomingDrive.company_name}</strong> — {daysUntil(upcomingDrive.deadline)} days
         </p>
-        {summaryLoading && <p className="dash-empty">Loading...</p>}
-        {!summaryLoading && missingSummary.length === 0 && (
-          <p className="dash-empty">Run "Get AI Guidance" on a drive to start building this summary.</p>
-        )}
-        {!summaryLoading && missingSummary.length > 0 && (
-          <div className="skill-chips">
-            {missingSummary.map(({ skill, count }) => (
-              <span key={skill} className="skill-chip skill-chip-amber">
-                {skill} {count > 1 && <span className="chip-count">×{count}</span>}
-              </span>
-            ))}
-          </div>
-        )}
-      </section>
+      )}
 
       <section className="dash-section">
-        <h3>Your Skills</h3>
-        <form onSubmit={handleAddSkill} className="dash-form-inline">
-          <input
-            className="dash-input"
-            type="text"
-            placeholder="e.g. Python, React, SQL"
-            value={skillName}
-            onChange={(e) => setSkillName(e.target.value)}
-          />
-          <button type="submit" className="dash-btn">Add Skill</button>
-        </form>
-        <div className="skill-chips">
-          {skills.map((s) => (
-            <span key={s.id} className="skill-chip">{s.skill_name}</span>
-          ))}
-          {skills.length === 0 && <p className="dash-empty">No skills added yet.</p>}
+        <div className="section-header-row">
+          <h3>Preparation Readiness</h3>
+          <span className="readiness-number">{overallReadiness}%</span>
+        </div>
+        <div className="match-bar-track">
+          <div className="match-bar-fill" style={{ width: `${overallReadiness}%` }} />
         </div>
       </section>
 
       <section className="dash-section">
-        <h3>Drives</h3>
-        <form onSubmit={handleAddDrive} className="dash-form-inline">
-          <input
-            className="dash-input"
-            type="text"
-            placeholder="Company name"
-            value={companyName}
-            onChange={(e) => setCompanyName(e.target.value)}
-          />
-          <button type="submit" className="dash-btn">Add Drive</button>
-        </form>
+        <h3>Today's Focus</h3>
+        {loading && <p className="dash-empty">Loading...</p>}
+        {!loading && todaysTasks.length === 0 && (
+          <p className="dash-empty">Generate a roadmap on one of your drives to see focused daily tasks here.</p>
+        )}
+        {!loading && todaysTasks.length > 0 && (
+          <ul className="dash-list">
+            {todaysTasks.map((t) => (
+              <li key={t.taskId}>
+                <Link to={`/drives/${t.driveId}`}>{t.task} <span className="task-drive-tag">— {t.driveName}</span></Link>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      <section className="dash-section">
+        <div className="section-header-row">
+          <h3>Your Drives</h3>
+          <AddDriveButton onAdded={loadDashboard} />
+        </div>
         <ul className="dash-list">
           {drives.map((drive) => (
             <li key={drive.id}>
               <Link to={`/drives/${drive.id}`}>
-                {drive.company_name} — {drive.role || 'No role set'} ({drive.status})
+                {drive.company_name} — {drive.role || 'No role set'} · {driveReadiness[drive.id] ?? 0}% ready
               </Link>
             </li>
           ))}
@@ -140,6 +125,39 @@ function Dashboard() {
         </ul>
       </section>
     </div>
+  );
+}
+
+// Small inline add-drive control, kept out of the main body to keep the dashboard visually minimal
+function AddDriveButton({ onAdded }) {
+  const [open, setOpen] = useState(false);
+  const [companyName, setCompanyName] = useState('');
+
+  async function handleAdd(e) {
+    e.preventDefault();
+    if (!companyName.trim()) return;
+    await api.createDrive({ company_name: companyName });
+    setCompanyName('');
+    setOpen(false);
+    onAdded();
+  }
+
+  if (!open) {
+    return <button className="dash-btn" onClick={() => setOpen(true)}>+ Add Drive</button>;
+  }
+
+  return (
+    <form onSubmit={handleAdd} className="dash-form-inline" style={{ marginBottom: 0 }}>
+      <input
+        className="dash-input"
+        type="text"
+        placeholder="Company name"
+        value={companyName}
+        onChange={(e) => setCompanyName(e.target.value)}
+        autoFocus
+      />
+      <button type="submit" className="dash-btn">Add</button>
+    </form>
   );
 }
 

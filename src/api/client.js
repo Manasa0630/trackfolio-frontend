@@ -1,5 +1,7 @@
 const BASE_URL = 'https://trackfolio-backend-k2qq.onrender.com';
 
+// const BASE_URL = 'http://localhost:5000';
+
 // Generic request helper - attaches Authorization header if a token exists
 async function request(path, options = {}) {
   const token = localStorage.getItem('trackfolio_token');
@@ -51,4 +53,16 @@ export const api = {
 
   // AI Guidance
   getAIGuidance: (driveId) => request(`/drives/${driveId}/ai-guidance`, { method: 'POST' }),
+
+  // Roadmap
+  getRoadmap: (driveId) => request(`/drives/${driveId}/roadmap`),
+  generateRoadmap: (driveId) => request(`/drives/${driveId}/roadmap/generate`, { method: 'POST' }),
+  toggleRoadmapTask: (driveId, taskId, isDone) =>
+    request(`/drives/${driveId}/roadmap/tasks/${taskId}`, {
+      method: 'PUT',
+      body: JSON.stringify({ is_done: isDone }),
+    }),
+
+  // Learning Resources
+  getResources: (skill) => request(`/resources?skill=${encodeURIComponent(skill)}`),
 };
